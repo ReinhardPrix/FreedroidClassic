@@ -1,0 +1,59 @@
+# Android build
+
+The Android app builds Freedroid and the SDL libraries from source with Gradle and CMake. SDL source trees are supplied through environment variables, so the project does not vendor or pin SDL releases.
+
+## Requirements
+
+- Android SDK platform 35
+- Android NDK 28c or newer
+- CMake 3.22 or newer
+- JDK 17
+- SDL3, SDL3_image, and SDL3_mixer source trees
+
+Set the source locations before building:
+
+```sh
+export SDL3_SOURCE_DIR=/path/to/SDL
+export SDL3_IMAGE_SOURCE_DIR=/path/to/SDL_image
+export SDL3_MIXER_SOURCE_DIR=/path/to/SDL_mixer
+```
+
+The normal Android SDK variables must also be set:
+
+```sh
+export ANDROID_HOME=/path/to/android-sdk
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/latest"
+export JAVA_HOME=/path/to/jdk-17
+```
+
+## Build
+
+From the repository root:
+
+```sh
+./android/gradlew -p android assembleDebug
+```
+
+The APK is written to:
+
+```text
+android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+The build packages `graphics/`, `map/`, and `sound/` as application assets. Freedroid accesses those files through SDL's IO and filesystem APIs.
+
+## Install and run
+
+Start an emulator or connect a device, then run:
+
+```sh
+./android/gradlew -p android installDebug
+adb shell am start -n net.sourceforge.freedroid/org.libsdl.app.SDLActivity
+```
+
+Native log messages use the `FreeDroid` tag:
+
+```sh
+adb logcat -s FreeDroid SDL AndroidRuntime
+```

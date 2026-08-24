@@ -9,10 +9,17 @@ extern "C" {
 
 SDL_Surface *FD_SetVideoMode(int width, int height, int bpp, Uint32 flags);
 SDL_Window *FD_GetWindow(void);
+bool FD_UpdateWindowSurface(SDL_Window *window);
+bool FD_UpdateWindowSurfaceRects(SDL_Window *window, const SDL_Rect *rects, int numrects);
 void FD_DestroyWindow(void);
 
 #ifdef __cplusplus
 }
+#endif
+
+#ifdef ANDROID
+#define SDL_UpdateWindowSurface(window) FD_UpdateWindowSurface(window)
+#define SDL_UpdateWindowSurfaceRects(window, rects, numrects) FD_UpdateWindowSurfaceRects(window, rects, numrects)
 #endif
 
 #ifndef SDL_FULLSCREEN

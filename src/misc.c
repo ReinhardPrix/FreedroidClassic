@@ -446,8 +446,8 @@ can easily be treated like a common string.
 char*
 ReadAndMallocAndTerminateFile( const char* filename , const char* File_End_String )
 {
-  struct stat stbuf;
-  FILE *DataFile;
+  void *loaded;
+  size_t loaded_size;
   char *Data;
   char *ReadPointer;
   // char *fpath;
@@ -455,7 +455,7 @@ ReadAndMallocAndTerminateFile( const char* filename , const char* File_End_Strin
   DebugPrintf ( 1 , "\nchar* ReadAndMallocAndTerminateFile ( char* filename ) : The filename is: %s" , filename );
 
   // Read the whole theme data to memory
-  if ((DataFile = fopen ( filename , "r")) == NULL)
+  if ((loaded = SDL_LoadFile (filename, &loaded_size)) == NULL)
     {
       DebugPrintf (0, "\n\
 \n\
@@ -487,35 +487,12 @@ not resolve.... Sorry, if that interrupts a major game of yours.....\n\
       DebugPrintf ( 1 , "\nchar* ReadAndMallocAndTerminateFile ( char* filename ) : Opening file succeeded...");
     }
 
-  if (fstat (fileno (DataFile), &stbuf) == EOF)
-    {
-      DebugPrintf ( 0 , "\nchar* ReadAndMallocAndTerminateFile ( char* filename ) : Error fstat-ing File....");
-      Terminate(ERR);
-    }
-  else
-    {
-      DebugPrintf ( 1 , "\nchar* ReadAndMallocAndTerminateFile ( char* filename ) : fstating file succeeded...");
-    }
-
-  if ((Data = (char *) MyMalloc (stbuf.st_size + 64*2 + 10000 )) == NULL)
-    {
-      DebugPrintf ( 0 , "\nchar* ReadAndMallocAndTerminateFile ( char* filename ) : Out of Memory? ");
-      Terminate(ERR);
-    }
-
-  fread ( Data, (size_t) 64, (size_t) (stbuf.st_size / 64 +1 ), DataFile);
+  Data = MyMalloc (loaded_size + 1);
+  memcpy (Data, loaded, loaded_size);
+  Data[loaded_size] = '\0';
+  SDL_free (loaded);
 
   DebugPrintf ( 1 , "\nchar* ReadAndMallocAndTerminateFile ( char* filename ) : Reading file succeeded...");
-
-  if (fclose ( DataFile ) == EOF)
-    {
-      DebugPrintf( 0 , "\nchar* ReadAndMallocAndTerminateFile ( char* filename ) : Error while trying to close lift file....Terminating....\n\n");
-      Terminate(ERR);
-    }
-  else
-    {
-      DebugPrintf( 1 , "\nchar* ReadAndMallocAndTerminateFile ( char* filename ) : file closed successfully...");
-    }
 
   DebugPrintf ( 1 , "\nchar* ReadAndMallocAndTerminateFile ( char* filename ) : Adding a 0 at the end of read data....");
 
@@ -665,7 +642,7 @@ find_file (const char *fname, const char *subdir, int use_theme, int critical)
   char Theme_Dir[1024] = "";
   const char *datadir = NULL;
 
-  FILE *fp;  // this is the file we want to find?
+  SDL_IOStream *stream;
   int i;
   bool found = FALSE;
 
@@ -693,12 +670,17 @@ find_file (const char *fname, const char *subdir, int use_theme, int critical)
       if (use_theme == USE_THEME)
         snprintf ( Theme_Dir, sizeof(Theme_Dir), "%s_theme/", GameConfig.Theme_Name );
 
-      snprintf ( File_Path, len, "%s/%s/%s%s"   , datadir, subdir, Theme_Dir, fname );
+#ifdef ANDROID
+      snprintf (File_Path, len, "%s%s%s", subdir, Theme_Dir, fname);
+#else
+      snprintf (File_Path, len, "%s/%s/%s%s", datadir, subdir, Theme_Dir, fname);
+#endif
       File_Path[len-1] = 0;  /* make sure */
 
-      if ( (fp = fopen (File_Path, "r")) != NULL)  /* found it? */
+      stream = SDL_IOFromFile (File_Path, "rb");
+      if (stream != NULL)
 	{
-	  fclose (fp);
+          SDL_CloseIO (stream);
 	  found = TRUE;
 	  DebugPrintf (1, "find_file() found %s in %s\n", fname, File_Path);
 	  break;

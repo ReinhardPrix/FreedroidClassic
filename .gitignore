@@ -5,6 +5,12 @@
 *~
 /AndroidAppSettings.cfg-freedroid
 /AndroidData
+/android/.gradle/
+/android/.idea/
+/android/app/.cxx/
+/android/app/build/
+/android/build/
+/android/local.properties
 /aclocal.m4
 /autom4te.cache/
 /compile
