@@ -70,6 +70,7 @@ set(FREEDROID_SOURCES
     sound.c
     takeover.c
     text.c
+    touch_controls.c
     view.c
 )
 list(TRANSFORM FREEDROID_SOURCES PREPEND "${FREEDROID_ROOT}/src/")

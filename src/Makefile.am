@@ -45,6 +45,8 @@ freedroid_SOURCES = \
 		takeover.h \
 		text.c \
 		text.h \
+		touch_controls.c \
+		touch_controls.h \
 		vars.h \
 		view.c \
 		$(win32_res)

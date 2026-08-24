@@ -57,3 +57,13 @@ Native log messages use the `FreeDroid` tag:
 ```sh
 adb logcat -s FreeDroid SDL AndroidRuntime
 ```
+
+## Touch controls
+
+The Android build draws multitouch controls over the game:
+
+- Use the left stick to move and select menu entries.
+- Use the crosshair button to fire or confirm a menu selection.
+- Use `A` to activate elevators and consoles.
+- Use `T` to enter takeover mode.
+- Use the button in the top-right corner to open or leave menus.

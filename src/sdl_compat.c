@@ -1,5 +1,9 @@
 #include "system.h"
 
+#ifdef ANDROID
+#include "touch_controls.h"
+#endif
+
 static SDL_Window *fd_window = NULL;
 
 #ifdef ANDROID
@@ -12,10 +16,6 @@ FD_CreateAndroidFramebuffer (int width, int height)
 {
   fd_renderer = SDL_CreateRenderer (fd_window, NULL);
   if (!fd_renderer)
-    return false;
-
-  if (!SDL_SetRenderLogicalPresentation (fd_renderer, width, height,
-                                          SDL_LOGICAL_PRESENTATION_LETTERBOX))
     return false;
 
   fd_texture = SDL_CreateTexture (fd_renderer, SDL_PIXELFORMAT_RGB565,
@@ -89,18 +89,57 @@ bool
 FD_UpdateWindowSurface(SDL_Window *window)
 {
 #ifdef ANDROID
-  (void) window;
+  int output_width;
+  int output_height;
+  int window_width;
+  int window_height;
+  float scale;
+  float window_scale_x;
+  float window_scale_y;
+  SDL_Rect window_safe_rect;
+  SDL_FRect safe_rect;
+  SDL_FRect game_rect;
+
   if (!fd_renderer || !fd_texture || !fd_screen)
     return false;
 
   if (!SDL_UpdateTexture (fd_texture, NULL, fd_screen->pixels, fd_screen->pitch))
     return false;
+  if (!SDL_GetRenderOutputSize (fd_renderer, &output_width, &output_height))
+    return false;
+
+  safe_rect = (SDL_FRect) {
+    0.0f, 0.0f, (float) output_width, (float) output_height
+  };
+  if (SDL_GetWindowSize (window, &window_width, &window_height) &&
+      window_width > 0 && window_height > 0 &&
+      SDL_GetWindowSafeArea (window, &window_safe_rect))
+    {
+      window_scale_x = (float) output_width / window_width;
+      window_scale_y = (float) output_height / window_height;
+      safe_rect.x = window_safe_rect.x * window_scale_x;
+      safe_rect.y = window_safe_rect.y * window_scale_y;
+      safe_rect.w = window_safe_rect.w * window_scale_x;
+      safe_rect.h = window_safe_rect.h * window_scale_y;
+    }
+
+  scale = fminf (safe_rect.w / fd_screen->w,
+                 safe_rect.h / fd_screen->h);
+  game_rect.w = fd_screen->w * scale;
+  game_rect.h = fd_screen->h * scale;
+  game_rect.x = safe_rect.x + (safe_rect.w - game_rect.w) * 0.5f;
+  game_rect.y = safe_rect.y + (safe_rect.h - game_rect.h) * 0.5f;
+
   if (!SDL_SetRenderDrawColor (fd_renderer, 0, 0, 0, SDL_ALPHA_OPAQUE))
     return false;
   if (!SDL_RenderClear (fd_renderer))
     return false;
-  if (!SDL_RenderTexture (fd_renderer, fd_texture, NULL, NULL))
+  if (!SDL_RenderTexture (fd_renderer, fd_texture, NULL, &game_rect))
     return false;
+
+  TouchControls_SetLayout (output_width, output_height, &game_rect,
+                           &safe_rect);
+  TouchControls_Draw (fd_renderer);
   return SDL_RenderPresent (fd_renderer);
 #else
   return SDL_UpdateWindowSurface(window);

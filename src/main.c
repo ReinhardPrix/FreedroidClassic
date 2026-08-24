@@ -42,6 +42,9 @@
 #include "text.h"
 #include "vars.h"
 #include "map.h"
+#ifdef ANDROID
+#include "touch_controls.h"
+#endif
 
 int ThisMessageTime;
 float LastGotIntoBlastSound = 2;
@@ -71,6 +74,9 @@ main (int argc, char * argv[])
   sound_on = TRUE;	 /* default value, can be overridden by command-line */
 
   init_keystr();
+#ifdef ANDROID
+  TouchControls_Init ();
+#endif
 
   now = SDL_GetTicks();
   InitFreedroid (argc, argv);   // Initialisation of global variables and arrays
