@@ -50,6 +50,8 @@ FD_SetVideoMode(int width, int height, int bpp, Uint32 flags)
 
 #ifdef ANDROID
   (void) want_fullscreen;
+  if (!SDL_SetWindowFullscreen (fd_window, true))
+    return NULL;
   if (!fd_screen && !FD_CreateAndroidFramebuffer (width, height))
     return NULL;
   return fd_screen;
@@ -123,12 +125,12 @@ FD_UpdateWindowSurface(SDL_Window *window)
       safe_rect.h = window_safe_rect.h * window_scale_y;
     }
 
-  scale = fminf (safe_rect.w / fd_screen->w,
-                 safe_rect.h / fd_screen->h);
+  scale = fminf ((float) output_width / fd_screen->w,
+                 (float) output_height / fd_screen->h);
   game_rect.w = fd_screen->w * scale;
   game_rect.h = fd_screen->h * scale;
-  game_rect.x = safe_rect.x + (safe_rect.w - game_rect.w) * 0.5f;
-  game_rect.y = safe_rect.y + (safe_rect.h - game_rect.h) * 0.5f;
+  game_rect.x = (output_width - game_rect.w) * 0.5f;
+  game_rect.y = (output_height - game_rect.h) * 0.5f;
 
   if (!SDL_SetRenderDrawColor (fd_renderer, 0, 0, 0, SDL_ALPHA_OPAQUE))
     return false;

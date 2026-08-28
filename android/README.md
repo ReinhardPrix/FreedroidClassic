@@ -60,10 +60,12 @@ adb logcat -s FreeDroid SDL AndroidRuntime
 
 ## Touch controls
 
-The Android build draws multitouch controls over the game:
+The Android build uses immersive fullscreen mode and draws multitouch controls
+over the game. Android may briefly explain how to reveal its hidden system bars
+on the first launch.
 
-- Use the left stick to move and select menu entries.
+- Use the large left stick to move and select menu entries.
 - Use the crosshair button to fire or confirm a menu selection.
-- Use `A` to activate elevators and consoles.
-- Use `T` to enter takeover mode.
+- Hold the crosshair while stationary to enter takeover mode. Takeover mode
+  also activates elevators and consoles with the default classic controls.
 - Use the button in the top-right corner to open or leave menus.

@@ -7,7 +7,7 @@
 #include "defs.h"
 #include "touch_controls.h"
 
-#define TOUCH_MAX_CONTROLS 5
+#define TOUCH_MAX_CONTROLS 3
 #define CIRCLE_SEGMENTS 32
 #define TOUCH_DEAD_ZONE 0.22f
 
@@ -15,8 +15,6 @@ typedef enum
 {
   TOUCH_MOVE = 0,
   TOUCH_FIRE,
-  TOUCH_ACTIVATE,
-  TOUCH_TAKEOVER,
   TOUCH_MENU
 } touch_control_t;
 
@@ -84,10 +82,6 @@ update_command_state (void)
 
   if (targets[TOUCH_FIRE].active)
     commands |= command_bit (CMD_FIRE);
-  if (targets[TOUCH_ACTIVATE].active)
-    commands |= command_bit (CMD_ACTIVATE);
-  if (targets[TOUCH_TAKEOVER].active)
-    commands |= command_bit (CMD_TAKEOVER);
   if (targets[TOUCH_MENU].active)
     commands |= command_bit (CMD_MENU) | command_bit (CMD_BACK);
 
@@ -132,14 +126,14 @@ static int
 find_hit_target (float x, float y)
 {
   static const int priority[] = {
-    TOUCH_MENU, TOUCH_ACTIVATE, TOUCH_TAKEOVER, TOUCH_FIRE, TOUCH_MOVE
+    TOUCH_MENU, TOUCH_FIRE, TOUCH_MOVE
   };
   int i;
 
   for (i = 0; i < (int) NUM_ELEM (priority); i++)
     {
       int target = priority[i];
-      float hit_scale = (target == TOUCH_MOVE) ? 1.35f : 1.18f;
+      float hit_scale = (target == TOUCH_MOVE) ? 2.0f : 1.18f;
 
       if (!targets[target].active &&
           point_in_target (&targets[target], x, y, hit_scale))
@@ -297,8 +291,9 @@ void
 TouchControls_SetLayout (int width, int height, const SDL_FRect *game_rect,
                          const SDL_FRect *safe_rect)
 {
-  float radius;
-  float small_radius;
+  float move_radius;
+  float fire_radius;
+  float menu_radius;
   float margin;
   float left_space;
   float right_space;
@@ -314,39 +309,39 @@ TouchControls_SetLayout (int width, int height, const SDL_FRect *game_rect,
 
   output_width = width;
   output_height = height;
-  radius = clampf (safe_rect->h * 0.105f, 48.0f, 128.0f);
-  small_radius = radius * 0.48f;
+  move_radius = clampf (safe_rect->h * 0.24f, 96.0f, 300.0f);
+  fire_radius = clampf (safe_rect->h * 0.086f, 48.0f, 112.0f);
+  menu_radius = clampf (safe_rect->h * 0.05f, 32.0f, 64.0f);
   margin = clampf (safe_rect->h * 0.025f, 12.0f, 32.0f);
-  left_space = game_rect->x - safe_rect->x;
+  left_space = game_rect->x;
   right_space = safe_rect->x + safe_rect->w - game_rect->x - game_rect->w;
 
-  if (left_space >= radius * 2.0f + margin)
-    left_x = safe_rect->x + left_space * 0.5f;
+  if (left_space > 0.0f)
+    {
+      left_x = left_space * 0.5f;
+      move_radius = fminf (move_radius, left_space * 0.48f);
+    }
   else
-    left_x = safe_rect->x + radius + margin;
+    {
+      left_x = safe_rect->x + move_radius + margin;
+    }
 
-  if (right_space >= radius * 2.0f + margin)
+  if (right_space >= fire_radius * 2.0f + margin)
     right_x = game_rect->x + game_rect->w + right_space * 0.5f;
   else
-    right_x = safe_rect->x + safe_rect->w - radius - margin;
+    right_x = safe_rect->x + safe_rect->w - fire_radius - margin;
 
   center_y = safe_rect->y + safe_rect->h * 0.5f;
 
   targets[TOUCH_MOVE].center = (SDL_FPoint) { left_x, center_y };
-  targets[TOUCH_MOVE].radius = radius;
+  targets[TOUCH_MOVE].radius = move_radius;
   targets[TOUCH_FIRE].center = (SDL_FPoint) { right_x, center_y };
-  targets[TOUCH_FIRE].radius = radius * 0.82f;
-  targets[TOUCH_ACTIVATE].center =
-    (SDL_FPoint) { right_x - radius * 0.72f, center_y + radius * 1.62f };
-  targets[TOUCH_ACTIVATE].radius = small_radius;
-  targets[TOUCH_TAKEOVER].center =
-    (SDL_FPoint) { right_x + radius * 0.54f, center_y + radius * 1.82f };
-  targets[TOUCH_TAKEOVER].radius = small_radius;
+  targets[TOUCH_FIRE].radius = fire_radius;
   targets[TOUCH_MENU].center = (SDL_FPoint) {
-    safe_rect->x + safe_rect->w - small_radius - margin,
-    safe_rect->y + small_radius + margin
+    safe_rect->x + safe_rect->w - menu_radius - margin,
+    safe_rect->y + menu_radius + margin
   };
-  targets[TOUCH_MENU].radius = small_radius;
+  targets[TOUCH_MENU].radius = menu_radius;
 }
 
 static void
@@ -383,29 +378,6 @@ render_circle (SDL_Renderer *renderer, SDL_FPoint center, float radius,
 
   SDL_RenderGeometry (renderer, NULL, vertices, CIRCLE_SEGMENTS + 1,
                       indices, CIRCLE_SEGMENTS * 3);
-}
-
-static void
-render_a (SDL_Renderer *renderer, SDL_FPoint center, float size)
-{
-  SDL_FPoint lines[] = {
-    { center.x - size, center.y + size },
-    { center.x, center.y - size },
-    { center.x + size, center.y + size },
-    { center.x + size * 0.55f, center.y + size * 0.05f },
-    { center.x - size * 0.55f, center.y + size * 0.05f }
-  };
-
-  SDL_RenderLines (renderer, lines, (int) NUM_ELEM (lines));
-}
-
-static void
-render_t (SDL_Renderer *renderer, SDL_FPoint center, float size)
-{
-  SDL_RenderLine (renderer, center.x - size, center.y - size,
-                  center.x + size, center.y - size);
-  SDL_RenderLine (renderer, center.x, center.y - size,
-                  center.x, center.y + size);
 }
 
 static void
@@ -493,20 +465,6 @@ TouchControls_Draw (SDL_Renderer *renderer)
   set_line_color (renderer, 220);
   render_fire (renderer, targets[TOUCH_FIRE].center,
                targets[TOUCH_FIRE].radius * 0.53f);
-
-  render_circle (renderer, targets[TOUCH_ACTIVATE].center,
-                 targets[TOUCH_ACTIVATE].radius,
-                 targets[TOUCH_ACTIVATE].active ? pressed : idle);
-  set_line_color (renderer, 220);
-  render_a (renderer, targets[TOUCH_ACTIVATE].center,
-            targets[TOUCH_ACTIVATE].radius * 0.38f);
-
-  render_circle (renderer, targets[TOUCH_TAKEOVER].center,
-                 targets[TOUCH_TAKEOVER].radius,
-                 targets[TOUCH_TAKEOVER].active ? pressed : idle);
-  set_line_color (renderer, 220);
-  render_t (renderer, targets[TOUCH_TAKEOVER].center,
-            targets[TOUCH_TAKEOVER].radius * 0.38f);
 
   render_circle (renderer, targets[TOUCH_MENU].center,
                  targets[TOUCH_MENU].radius,
