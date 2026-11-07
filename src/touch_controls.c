@@ -5,6 +5,9 @@
 #include "system.h"
 
 #include "defs.h"
+#include "struct.h"
+#include "global.h"
+#include "proto.h"
 #include "touch_controls.h"
 
 #define TOUCH_MAX_CONTROLS 3
@@ -34,6 +37,49 @@ static float stick_y;
 static Uint32 held_commands;
 static Uint32 fresh_commands;
 static Uint32 blocked_commands;
+static SDL_Texture *control_atlas;
+static bool atlas_loaded;
+
+void
+TouchControls_DestroyTextures (void)
+{
+  SDL_DestroyTexture (control_atlas);
+  control_atlas = NULL;
+  atlas_loaded = false;
+}
+
+static void
+load_control_atlas (SDL_Renderer *renderer)
+{
+  const char *path;
+
+  if (atlas_loaded)
+    return;
+
+  atlas_loaded = true;
+  path = find_file ("touch_controls.png", GRAPHICS_DIR, NO_THEME, IGNORE);
+  if (path)
+    {
+      control_atlas = IMG_LoadTexture (renderer, path);
+      if (!control_atlas)
+        SDL_Log ("Cannot load touch controls: %s", SDL_GetError ());
+      else
+        SDL_SetTextureScaleMode (control_atlas, SDL_SCALEMODE_NEAREST);
+    }
+}
+
+static void
+render_control (SDL_Renderer *renderer, int sprite, SDL_FPoint center,
+                float radius, bool pressed)
+{
+  SDL_FRect source = { sprite * 256.0f, 0.0f, 256.0f, 256.0f };
+  SDL_FRect dest = { center.x - radius, center.y - radius,
+                     radius * 2.0f, radius * 2.0f };
+  Uint8 shade = pressed ? 190 : 255;
+
+  SDL_SetTextureColorMod (control_atlas, shade, shade, shade);
+  SDL_RenderTexture (renderer, control_atlas, &source, &dest);
+}
 
 static float
 clampf (float value, float low, float high)
@@ -331,7 +377,7 @@ TouchControls_SetLayout (int width, int height, const SDL_FRect *game_rect,
   else
     right_x = safe_rect->x + safe_rect->w - fire_radius - margin;
 
-  center_y = safe_rect->y + safe_rect->h * 0.5f;
+  center_y = safe_rect->y + safe_rect->h * (2.0f / 3.0f);
 
   targets[TOUCH_MOVE].center = (SDL_FPoint) { left_x, center_y };
   targets[TOUCH_MOVE].radius = move_radius;
@@ -441,6 +487,23 @@ TouchControls_Draw (SDL_Renderer *renderer)
 
   if (renderer == NULL || output_width <= 0 || output_height <= 0)
     return;
+
+  load_control_atlas (renderer);
+  if (control_atlas)
+    {
+      radius = targets[TOUCH_MOVE].radius;
+      knob = (SDL_FPoint) {
+        targets[TOUCH_MOVE].center.x + stick_x * radius * 0.43f,
+        targets[TOUCH_MOVE].center.y + stick_y * radius * 0.43f
+      };
+      render_control (renderer, 0, targets[TOUCH_MOVE].center, radius, false);
+      render_control (renderer, 1, knob, radius * 0.53f, false);
+      render_control (renderer, 2, targets[TOUCH_FIRE].center,
+                      targets[TOUCH_FIRE].radius, targets[TOUCH_FIRE].active);
+      render_control (renderer, 3, targets[TOUCH_MENU].center,
+                      targets[TOUCH_MENU].radius, targets[TOUCH_MENU].active);
+      return;
+    }
 
   SDL_SetRenderDrawBlendMode (renderer, SDL_BLENDMODE_BLEND);
 

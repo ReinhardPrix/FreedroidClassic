@@ -168,6 +168,7 @@ FD_DestroyWindow(void)
   fd_screen = NULL;
   SDL_DestroyTexture (fd_texture);
   fd_texture = NULL;
+  TouchControls_DestroyTextures ();
   SDL_DestroyRenderer (fd_renderer);
   fd_renderer = NULL;
 #endif

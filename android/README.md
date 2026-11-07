@@ -64,8 +64,13 @@ The Android build uses immersive fullscreen mode and draws multitouch controls
 over the game. Android may briefly explain how to reveal its hidden system bars
 on the first launch.
 
+All graphics themes use the pixel-retro overlay in `graphics/touch_controls.png`.
+The stick and fire button are centered two-thirds down the safe screen area.
+Regenerate the original artwork with `python3 graphics/generate_touch_controls.py`
+(requires Pillow, not needed for normal builds).
+
 - Use the large left stick to move and select menu entries.
-- Use the crosshair button to fire or confirm a menu selection.
-- Hold the crosshair while stationary to enter takeover mode. Takeover mode
+- Use the red button to fire or confirm a menu selection.
+- Hold the red button while stationary to enter takeover mode. Takeover mode
   also activates elevators and consoles with the default classic controls.
 - Use the button in the top-right corner to open or leave menus.

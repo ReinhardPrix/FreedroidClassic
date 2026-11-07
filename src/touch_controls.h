@@ -5,6 +5,7 @@
 
 void TouchControls_Init (void);
 void TouchControls_Reset (void);
+void TouchControls_DestroyTextures (void);
 bool TouchControls_HandleEvent (const SDL_Event *event);
 bool TouchControls_CommandIsActive (int cmd);
 bool TouchControls_CommandIsActiveR (int cmd);
