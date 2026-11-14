@@ -29,7 +29,14 @@ export JAVA_HOME=/path/to/jdk-17
 
 ## Build
 
-From the repository root:
+With the top-level Makefile configured, run:
+
+```sh
+make android
+```
+
+This uses the environment variables above and runs Gradle's `assembleDebug`.
+Without configuring the desktop build, run directly from the repository root:
 
 ```sh
 ./android/gradlew -p android assembleDebug
@@ -40,6 +47,10 @@ The APK is written to:
 ```text
 android/app/build/outputs/apk/debug/app-debug.apk
 ```
+
+For a release APK, run `make android-release` (Gradle `assembleRelease`).
+Release APKs are written under `android/app/build/outputs/apk/release/` and
+require release signing before installation or distribution.
 
 The build packages `graphics/`, `map/`, and `sound/` as application assets. Freedroid accesses those files through SDL's IO and filesystem APIs.
 

@@ -8,7 +8,13 @@ DEBUG_SDL_SOURCE ?= $(abs_top_srcdir)/../SDL3-3.4.2
 DEBUG_SDL_BUILD = $(abs_top_builddir)/.local/sdl3-debug-build
 DEBUG_SDL_PREFIX = $(abs_top_builddir)/.local/sdl3-debug
 
-.PHONY: debug strict
+.PHONY: debug strict android android-release
+
+android:
+	"$(abs_top_srcdir)/android/gradlew" -p "$(abs_top_srcdir)/android" assembleDebug
+
+android-release:
+	"$(abs_top_srcdir)/android/gradlew" -p "$(abs_top_srcdir)/android" assembleRelease
 
 debug:
 	cmake -S "$(DEBUG_SDL_SOURCE)" -B "$(DEBUG_SDL_BUILD)" \
