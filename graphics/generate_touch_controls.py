@@ -1,134 +1,76 @@
 #!/usr/bin/env python3
-"""Generate original overlay atlases: base, cap, fire, menu.
-
-Requires Python 3 and Pillow only when regenerating shipped PNGs.
-No CommanderGenius artwork is copied.
-"""
+"""Regenerate the pixel-art touch overlay with Pillow (not needed to build)."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-CELL = 256
-ATLAS = (CELL * 4, CELL)
-MARGIN = 4
-R = 124
 
-PALETTES = {
-    "classic": {
-        "dark": (24, 24, 32, 255), "mid": (54, 55, 65, 255), "well": (14, 15, 21, 255),
-        "inner": (30, 31, 38, 255), "hi": (124, 126, 135, 255), "shadow": (8, 8, 12, 255),
-        "cap": (126, 130, 132, 255), "caphi": (188, 190, 188, 255), "capin": (90, 94, 98, 255),
-        "red": (143, 54, 37, 255), "redhi": (202, 94, 61, 255), "reddk": (82, 31, 29, 255),
-    },
-    "lanzz": {
-        "dark": (38, 48, 53, 255), "well": (20, 27, 31, 255), "inner": (30, 36, 38, 255),
-        "hi": (149, 162, 165, 255), "cap": (78, 90, 96, 255), "caphi": (159, 174, 178, 255), "capin": (59, 70, 76, 255),
-        "red": (169, 44, 38, 255), "redhi": (228, 86, 59, 255),
-    },
-    "para90": {
-        "dark": (92, 91, 78, 255), "well": (47, 55, 58, 255), "inner": (68, 70, 62, 255),
-        "hi": (214, 202, 166, 255), "cap": (151, 149, 132, 255), "caphi": (232, 220, 183, 255), "capin": (122, 120, 105, 255),
-        "red": (184, 92, 41, 255), "redhi": (230, 136, 67, 255),
-    },
-}
+def disc(draw, radius, color, y=0):
+    draw.ellipse((32-radius, 32-radius+y, 31+radius, 31+radius+y), fill=color)
 
 
-def pie(d, box, a, b, fill):
-    d.pieslice(box, a, b, fill=fill)
+def socket(draw):
+    # Offset the layers to light the outer lip and shade the inside of the well.
+    disc(draw, 31, '#33343f')
+    disc(draw, 30, '#93939b', -1)
+    disc(draw, 29, '#555763', -1)
+    disc(draw, 28, '#41434e')
+    disc(draw, 25, '#6d707b')
+    disc(draw, 25, '#101019', -1)
+    disc(draw, 23, '#1e202b', 1)
 
 
-def draw_base(d, p, s=1):
-    c = 128 * s; r = R * s
-    box = [c - r, c - r, c + r, c + r]
-    d.ellipse([c-r, c-r+10*s, c+r, c+r+10*s], fill=p.get("shadow", (0, 0, 0, 70)))
-    d.ellipse(box, fill=p["dark"])
-    pie(d, box, 205, 330, p["hi"])
-    d.ellipse([c-106*s, c-106*s, c+106*s, c+106*s], fill=p["well"])
-    d.ellipse([c-86*s, c-86*s, c+86*s, c+86*s], fill=p["inner"])
+def stick(draw):
+    socket(draw)
+    for pos in (5, 58):
+        draw.rectangle((30, pos-1, 33, pos), fill='#c6c6bf')
+        draw.rectangle((pos-1, 30, pos, 33), fill='#c6c6bf')
 
 
-def draw_knob(d, p, s=1):
-    c = 128 * s; r = R * s
-    box = [c - r, c - r, c + r, c + r]
-    d.ellipse([c-r, c-r+9*s, c+r, c+r+9*s], fill=p.get("shadow", (0, 0, 0, 70)))
-    d.ellipse(box, fill=p["cap"])
-    pie(d, box, 205, 335, p["caphi"])
-    d.ellipse([c-89*s, c-89*s, c+89*s, c+89*s], fill=p["capin"])
+def cap(draw):
+    disc(draw, 29, '#0b0c13', 2)
+    disc(draw, 29, '#393c49')
+    disc(draw, 28, '#838791', -2)
+    disc(draw, 27, '#e1e1d8', -3)
+    disc(draw, 26, '#a8abb0', -2)
+    disc(draw, 22, '#777c88', -2)
+    disc(draw, 21, '#91969f', -1)
+    # Nine recessed grip dimples, with a bright edge underneath each one.
+    for x in (21, 30, 39):
+        for y in (19, 28, 37):
+            draw.ellipse((x, y+1, x+3, y+4), fill='#bec0c2')
+            draw.ellipse((x, y, x+3, y+3), fill='#565a66')
 
 
-def draw_fire(d, p, s=1):
-    c = 128 * s; r = R * s
-    box = [c - r, c - r, c + r, c + r]
-    d.ellipse([c-r, c-r+10*s, c+r, c+r+10*s], fill=p.get("shadow", (0, 0, 0, 70)))
-    d.ellipse(box, fill=p["dark"])
-    pie(d, box, 205, 330, p["hi"])
-    d.ellipse([c-86*s, c-86*s, c+86*s, c+86*s], fill=p.get("reddk", p["red"]))
-    d.ellipse([c-76*s, c-80*s, c+76*s, c+70*s], fill=p["red"])
-    pie(d, [c-76*s, c-80*s, c+76*s, c+70*s], 205, 335, p["redhi"])
-    if "reddk" not in p:
-        d.ellipse([c-60*s, c-56*s, c+60*s, c+65*s], fill=p["red"])
+def fire(draw, pressed=False):
+    socket(draw)
+    y = 1 if pressed else -3
+    disc(draw, 22, '#651c29', 2)
+    disc(draw, 22, '#a3292b', y+1)
+    disc(draw, 21, '#d74330' if pressed else '#ff8858', y)
+    disc(draw, 20, '#a82b28' if pressed else '#ed4935', y+1)
+    if not pressed:
+        draw.arc((16, 13, 47, 44), 205, 250, fill='#ffbc84', width=2)
 
 
-def draw_menu(d, p, s=1):
-    c = 128 * s; r = R * s
-    box = [c - r, c - r, c + r, c + r]
-    d.ellipse(box, fill=p["dark"])
-    pie(d, box, 205, 330, p["hi"])
-    d.ellipse([c-86*s, c-86*s, c+86*s, c+86*s], fill=p.get("mid", p["well"]))
-    for y in (-32, 0, 32):
-        d.rounded_rectangle([c-50*s, c+(y-8)*s, c+50*s, c+(y+8)*s], 8*s, fill=p.get("caphi", p["hi"]))
-
-
-def enforce_margin(im):
-    px = im.load()
-    for cell in range(4):
-        x0 = cell * CELL
-        for x in range(x0, x0 + CELL):
-            for y in range(MARGIN):
-                px[x, y] = px[x, CELL - 1 - y] = (0, 0, 0, 0)
-        for y in range(CELL):
-            for x in range(MARGIN):
-                px[x0 + x, y] = px[x0 + CELL - 1 - x, y] = (0, 0, 0, 0)
-    return im
-
-
-def render_classic(p):
-    im = Image.new("RGBA", (ATLAS[0] // 4, ATLAS[1] // 4), (0, 0, 0, 0))
-    for i, fn in enumerate((draw_base, draw_knob, draw_fire, draw_menu)):
-        cell = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); fn(ImageDraw.Draw(cell), p, 0.25)
-        im.paste(cell, (i * 64, 0))
-    return enforce_margin(im.resize(ATLAS, Image.Resampling.NEAREST))
-
-
-def render_smooth(p):
-    ss = 4
-    im = Image.new("RGBA", (ATLAS[0] * ss, ATLAS[1] * ss), (0, 0, 0, 0))
-    for i, fn in enumerate((draw_base, draw_knob, draw_fire, draw_menu)):
-        cell = Image.new("RGBA", (CELL * ss, CELL * ss), (0, 0, 0, 0))
-        fn(ImageDraw.Draw(cell), p, ss)
-        im.paste(cell, (i * CELL * ss, 0))
-    return enforce_margin(im.resize(ATLAS, Image.Resampling.LANCZOS))
-
-
-def verify(path):
-    im = Image.open(path).convert("RGBA")
-    assert im.size == ATLAS and im.mode == "RGBA"
-    assert im.getpixel((0, 0))[3] == 0
-    for i in range(4):
-        cell = im.crop((i * CELL, 0, (i + 1) * CELL, CELL))
-        assert cell.getbbox()
-        assert cell.crop((0, 0, CELL, MARGIN)).getbbox() is None
-        assert cell.crop((0, CELL - MARGIN, CELL, CELL)).getbbox() is None
-        assert cell.crop((0, 0, MARGIN, CELL)).getbbox() is None
-        assert cell.crop((CELL - MARGIN, 0, CELL, CELL)).getbbox() is None
+def menu(draw):
+    socket(draw)
+    for y in (20, 30, 40):
+        draw.rounded_rectangle((18, y, 45, y+3), 1, fill='#c6c6bf')
 
 
 def main():
-    root = Path(__file__).resolve().parent
-    path = root / "touch_controls.png"
-    render_classic(PALETTES["classic"]).save(path)
-    verify(path)
-    print(path)
+    # Cell order matches render_control in src/touch_controls.c.
+    sprites = (stick, cap, fire, menu, lambda d: fire(d, pressed=True))
+    atlas = Image.new('RGBA', (64 * len(sprites), 64))
+    for i, paint in enumerate(sprites):
+        cell = Image.new('RGBA', (64, 64))
+        paint(ImageDraw.Draw(cell))
+        left, top, right, bottom = cell.getbbox()
+        assert min(left, top) >= 1 and max(right, bottom) <= 63
+        atlas.paste(cell, (64*i, 0))
+    path = Path(__file__).with_name('touch_controls.png')
+    atlas.resize((256 * len(sprites), 256), Image.Resampling.NEAREST).save(path)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

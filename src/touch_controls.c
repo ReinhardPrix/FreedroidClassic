@@ -498,8 +498,8 @@ TouchControls_Draw (SDL_Renderer *renderer)
       };
       render_control (renderer, 0, targets[TOUCH_MOVE].center, radius, false);
       render_control (renderer, 1, knob, radius * 0.53f, false);
-      render_control (renderer, 2, targets[TOUCH_FIRE].center,
-                      targets[TOUCH_FIRE].radius, targets[TOUCH_FIRE].active);
+      render_control (renderer, targets[TOUCH_FIRE].active ? 4 : 2,
+                      targets[TOUCH_FIRE].center, targets[TOUCH_FIRE].radius, false);
       render_control (renderer, 3, targets[TOUCH_MENU].center,
                       targets[TOUCH_MENU].radius, targets[TOUCH_MENU].active);
       return;
