@@ -37,6 +37,9 @@
 #include "struct.h"
 #include "global.h"
 #include "proto.h"
+#ifdef ANDROID
+#include "touch_controls.h"
+#endif
 
 #define JOY_MAX_VAL 32767     // maximal amplitude of joystick axis values
 #ifndef ANDROID
@@ -141,6 +144,29 @@ static int *get_input_state_ptr (int key, int create);
 static void set_input_state (int key, int state);
 static int get_input_state (int key);
 static void set_key_name (int key, const char *name);
+#ifdef ANDROID
+static int touch_command_key (int cmd);
+#endif
+
+#ifdef ANDROID
+static int
+touch_command_key (int cmd)
+{
+  switch (cmd)
+    {
+    case CMD_UP: return JOY_UP;
+    case CMD_DOWN: return JOY_DOWN;
+    case CMD_LEFT: return JOY_LEFT;
+    case CMD_RIGHT: return JOY_RIGHT;
+    case CMD_FIRE: return JOY_BUTTON1;
+    case CMD_ACTIVATE: return SDLK_RETURN;
+    case CMD_TAKEOVER: return JOY_BUTTON2;
+    case CMD_MENU:
+    case CMD_BACK: return SDLK_ESCAPE;
+    default: return 0;
+    }
+}
+#endif
 
 const char *
 GetKeyString (int key)
@@ -365,6 +391,21 @@ handle_input_event (SDL_Event event)
 #endif
 	  break;
 
+#ifdef ANDROID
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
+          TouchControls_HandleEvent (&event);
+          break;
+
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+        case SDL_EVENT_WINDOW_HIDDEN:
+        case SDL_EVENT_WINDOW_MINIMIZED:
+          TouchControls_Reset ();
+          break;
+#endif
+
 	case SDL_EVENT_JOYSTICK_AXIS_MOTION:
 	  axis = event.jaxis.axis;
 	  if (axis == 0 || ((joy_num_axes >= 5) && (axis == 3)) ) /* x-axis */
@@ -563,6 +604,20 @@ getchar_raw (void)
 	    Returnkey = toupper( (int)event.key.key );
 	  break;
 
+#ifdef ANDROID
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
+          TouchControls_HandleEvent (&event);
+          {
+            int touch_cmd = TouchControls_PopPressedCommand ();
+            if (touch_cmd >= 0)
+              Returnkey = touch_command_key (touch_cmd);
+          }
+          break;
+#endif
+
 	case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
 	  if (event.jbutton.button == 0)
 	    Returnkey = JOY_BUTTON1;
@@ -743,6 +798,14 @@ any_key_just_pressed (void)
 #endif
   update_input();
 
+#ifdef ANDROID
+  {
+    int touch_cmd = TouchControls_PopPressedCommand ();
+    if (touch_cmd >= 0)
+      return touch_command_key (touch_cmd);
+  }
+#endif
+
   int i;
   for (i=0; i < input_state_count; i++)
     {
@@ -765,6 +828,11 @@ any_key_is_pressedR (void)
   SDL_UpdateWindowSurface(FD_GetWindow());	// make sure we keep updating screen to read out Android inputs
 #endif
   update_input();
+
+#ifdef ANDROID
+  if (TouchControls_ConsumeAnyPressed ())
+    return TRUE;
+#endif
 
   int i;
   for ( i=0; i < input_state_count; i ++)
@@ -792,8 +860,11 @@ cmd_is_active (enum _cmds cmd)
        KeyIsPressed( key_cmds[cmd][1] ) ||
        KeyIsPressed( key_cmds[cmd][2] ))
     return (TRUE);
-  else
-    return (FALSE);
+#ifdef ANDROID
+  if (TouchControls_CommandIsActive (cmd))
+    return (TRUE);
+#endif
+  return (FALSE);
 
 } // cmd_is_active()
 
@@ -812,8 +883,13 @@ cmd_is_activeR (enum _cmds cmd)
   bool c1 = KeyIsPressedR( key_cmds[cmd][0] );
   bool c2 = KeyIsPressedR( key_cmds[cmd][1] );
   bool c3 = KeyIsPressedR( key_cmds[cmd][2] );
+#ifdef ANDROID
+  bool touch = TouchControls_CommandIsActiveR (cmd);
+#else
+  bool touch = false;
+#endif
 
-  return ( (c1 || c2 || c3) );
+  return ( (c1 || c2 || c3 || touch) );
 
 } // cmd_is_active()
 

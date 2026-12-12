@@ -790,7 +790,7 @@ InitPictures (void)
 SDL_IOStream *
 load_raw_pic (const char *fpath, char **raw_mem )
 {
-    FILE *fp;
+    void *loaded;
     size_t size;
 
     if ( raw_mem == NULL || (*raw_mem) != NULL ) {
@@ -805,22 +805,16 @@ load_raw_pic (const char *fpath, char **raw_mem )
 	Terminate (ERR);
       }
 
-    fp = fopen (fpath, "rb");
-    if (!fp)
+    loaded = SDL_LoadFile (fpath, &size);
+    if (!loaded)
       {
-	DebugPrintf (0, "ERROR: could not open file %s. Giving up\n", fpath);
+	DebugPrintf (0, "ERROR: could not open file %s. Giving up: %s\n", fpath, SDL_GetError ());
 	Terminate (ERR);
       }
 
-    size = FS_filelength (fp);
     (*raw_mem) = MyMalloc (size);
-    if (fread ( (*raw_mem), 1, size, fp) != size)
-      {
-	DebugPrintf (0, "ERROR reading file %s. Giving up...\n", fpath);
-	Terminate (ERR);
-      }
-    fclose (fp);
-
+    memcpy (*raw_mem, loaded, size);
+    SDL_free (loaded);
 
     return (SDL_IOFromMem( (*raw_mem), size) );
 

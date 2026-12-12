@@ -1,0 +1,105 @@
+plugins {
+    id 'com.android.application'
+}
+
+String requireEnvironment(String name) {
+    String value = System.getenv(name)
+    if (value == null || value.trim().isEmpty()) {
+        throw new GradleException("$name must point to the corresponding Android or SDL source directory")
+    }
+    return value
+}
+
+def androidNdkHome = requireEnvironment("ANDROID_NDK_HOME")
+def ndkProperties = new Properties()
+file("${androidNdkHome}/source.properties").withInputStream { ndkProperties.load(it) }
+def androidNdkVersion = ndkProperties.getProperty("Pkg.Revision")
+def sdl3Source = file(requireEnvironment("SDL3_SOURCE_DIR"))
+def sdl3ImageSource = file(requireEnvironment("SDL3_IMAGE_SOURCE_DIR"))
+def sdl3MixerSource = file(requireEnvironment("SDL3_MIXER_SOURCE_DIR"))
+
+[sdl3Source, sdl3ImageSource, sdl3MixerSource].each {
+    if (!it.isDirectory()) {
+        throw new GradleException("SDL source directory does not exist: $it")
+    }
+}
+
+def generatedAssetsDir = layout.buildDirectory.dir("generated/freedroid-assets")
+def syncFreedroidAssets = tasks.register("syncFreedroidAssets", Sync) {
+    into generatedAssetsDir
+    from(rootProject.file("../graphics")) { into "graphics" }
+    from(rootProject.file("../map")) { into "map" }
+    from(rootProject.file("../sound")) { into "sound" }
+}
+
+def generateThemeList = tasks.register("generateThemeList") {
+    dependsOn syncFreedroidAssets
+    def graphicsDir = rootProject.file("../graphics")
+    def themeList = generatedAssetsDir.map { it.file("graphics/themes.list") }
+    inputs.dir graphicsDir
+    outputs.file themeList
+    doLast {
+        def themes = graphicsDir.listFiles()
+            .findAll { it.isDirectory() && it.name.endsWith("_theme") && new File(it, "config.theme").isFile() }
+            .collect { it.name }
+            .sort()
+        themeList.get().asFile.text = themes.join("\n") + "\n"
+    }
+}
+
+android {
+    namespace = "org.libsdl.app"
+    compileSdk = 35
+    ndkPath = androidNdkHome
+    ndkVersion = androidNdkVersion
+
+    defaultConfig {
+        applicationId = "net.sourceforge.freedroid"
+        minSdk = 21
+        targetSdk = 35
+        versionCode = 190
+        versionName = "1.9.0"
+
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_PLATFORM=android-21",
+                          "-DANDROID_STL=c++_static",
+                          "-DSDL3_SOURCE_DIR=${sdl3Source.absolutePath}",
+                          "-DSDL3_IMAGE_SOURCE_DIR=${sdl3ImageSource.absolutePath}",
+                          "-DSDL3_MIXER_SOURCE_DIR=${sdl3MixerSource.absolutePath}"
+                abiFilters "arm64-v8a", "x86_64"
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+        }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("jni/CMakeLists.txt")
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDir new File(sdl3Source, "android-project/app/src/main/java")
+            assets.srcDir generatedAssetsDir
+        }
+    }
+
+    lint {
+        abortOnError = false
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn generateThemeList
+}

@@ -1181,16 +1181,72 @@ CheckIfMissionIsComplete (void)
 // ----------------------------------------------------------------------
 // find all themes and put them in AllThemes
 // ----------------------------------------------------------------------
+#ifdef ANDROID
+static void
+AddAndroidTheme (const char *theme_dir)
+{
+  SDL_IOStream *stream;
+  char fpath[1024];
+  char tname[100];
+  size_t name_len = strlen (theme_dir);
+  size_t suffix_len = strlen ("_theme");
+  int i;
+
+  if (name_len <= suffix_len || strcmp (theme_dir + name_len - suffix_len, "_theme") != 0)
+    return;
+
+  name_len -= suffix_len;
+  if (name_len >= sizeof (tname))
+    return;
+  memcpy (tname, theme_dir, name_len);
+  tname[name_len] = '\0';
+
+  snprintf (fpath, sizeof (fpath), "graphics/%s/config.theme", theme_dir);
+  stream = SDL_IOFromFile (fpath, "rb");
+  if (!stream)
+    {
+      DebugPrintf (0, "WARNING: config.theme of theme '%s' not readable -> discarded!\n", tname);
+      return;
+    }
+  SDL_CloseIO (stream);
+
+  for (i = 0; i < AllThemes.num_themes; i++)
+    if (strcmp (tname, AllThemes.theme_name[i]) == 0)
+      return;
+
+  if (AllThemes.num_themes >= MAX_THEMES)
+    {
+      DebugPrintf (0, "WARNING: too many graphics themes, discarding '%s'\n", tname);
+      return;
+    }
+
+  DebugPrintf (0, "Found new graphics-theme: %s \n", tname);
+  if (strcmp (tname, "classic") == 0)
+    classic_theme_index = AllThemes.num_themes;
+  AllThemes.theme_name[AllThemes.num_themes] = MyMalloc (name_len + 1);
+  strcpy (AllThemes.theme_name[AllThemes.num_themes], tname);
+  AllThemes.num_themes++;
+}
+#endif
+
 void
 FindAllThemes (void)
 {
-  int i, location;
+  int i;
+#ifdef ANDROID
+  char *saveptr = NULL;
+  char *theme_dir;
+  char *themes;
+  size_t themes_size;
+#else
+  int location;
   char dname[500], tname[100], fpath[1024];
   DIR *dir;
   struct stat buf;
   struct dirent *entry;
   char *pos;
   FILE *fp;
+#endif
   classic_theme_index = 0;	// default: override when we actually find 'classic' theme
 
   // just to make sure...
@@ -1201,6 +1257,19 @@ FindAllThemes (void)
       AllThemes.theme_name[i] = NULL;
     }
 
+#ifdef ANDROID
+  themes = SDL_LoadFile ("graphics/themes.list", &themes_size);
+  if (themes)
+    {
+      for (theme_dir = strtok_r (themes, "\r\n", &saveptr);
+           theme_dir != NULL;
+           theme_dir = strtok_r (NULL, "\r\n", &saveptr))
+        AddAndroidTheme (theme_dir);
+      SDL_free (themes);
+    }
+  else
+    DebugPrintf (0, "WARNING: can't read graphics/themes.list: %s\n", SDL_GetError ());
+#else
   for (location=0; location < 2; location++)
     {
       if (location == 0)
@@ -1282,6 +1351,7 @@ FindAllThemes (void)
       closedir (dir);
 
     } /* for all data-dir locations */
+#endif
 
   // now have a look at what we found:
   if (AllThemes.num_themes == 0)
